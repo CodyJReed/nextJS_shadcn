@@ -21,10 +21,32 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 
-const formSchema = z.object({
-  email: z.email("Invalid email"),
-  accountType: z.string(),
-});
+const formSchema = z
+  .object({
+    email: z.email("Invalid email"),
+    accountType: z.enum(["personal", "company"]),
+    companyName: z.string().optional(),
+    companyEmployees: z.coerce.number<number>().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.accountType === "company" && !data.companyName) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["companyName"],
+        message: "Company name is required",
+      });
+    }
+    if (
+      data.accountType === "company" &&
+      (!data.companyEmployees || data.companyEmployees < 1)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["companyEmployees"],
+        message: "Company employees is required",
+      });
+    }
+  });
 
 export function SignupForm() {
   const form = useForm<z.infer<typeof formSchema>>({
@@ -51,6 +73,8 @@ export function SignupForm() {
     //   } as React.CSSProperties,
     // })
   }
+
+  const accountType = form.watch("accountType");
 
   return (
     <form id="form-rhf-login" onSubmit={form.handleSubmit(onSubmit)}>
@@ -103,6 +127,53 @@ export function SignupForm() {
             </Field>
           )}
         />
+        {accountType === "company" && (
+          <>
+            <Controller
+              name="companyName"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="form-rhf-company-name">
+                    Company Name
+                  </FieldLabel>
+                  <Input
+                    {...field}
+                    id="form-rhf-company-name"
+                    aria-invalid={fieldState.invalid}
+                    placeholder="Compant name"
+                    autoComplete="off"
+                  />
+                  {fieldState.invalid && (
+                    <FieldError errors={[fieldState.error]} />
+                  )}
+                </Field>
+              )}
+            />
+            <Controller
+              name="companyEmployees"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="form-rhf-company-employees">
+                    Company Employees
+                  </FieldLabel>
+                  <Input
+                    {...field}
+                    type="number"
+                    min={0}
+                    id="form-rhf-company-employees"
+                    aria-invalid={fieldState.invalid}
+                    placeholder="Company employees"
+                  />
+                  {fieldState.invalid && (
+                    <FieldError errors={[fieldState.error]} />
+                  )}
+                </Field>
+              )}
+            />
+          </>
+        )}
       </FieldGroup>
       <div className="flex justify-center pt-8">
         <Button className="w-full" type="submit">
